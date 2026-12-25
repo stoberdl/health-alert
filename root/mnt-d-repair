@@ -1,0 +1,16 @@
+#!/bin/bash
+# Before D: is mounted: if the NTFS drive refuses because an unclean shutdown left it "dirty", clear that and
+# let the normal mount go ahead. Set up 2026-12-25 after it took down the lights and Jellyfin twice.
+# Touches the drive only when a trial mount fails AND the kernel says "volume is dirty". Never blocks the boot.
+DEV=$(readlink -f "${1:-/dev/disk/by-partuuid/61e419a7-123c-4610-a211-475b1df31d26}"); T=$(mktemp -d /run/mnt-d-repair.XXXX)
+trap 'rmdir "$T" 2>/dev/null' EXIT
+[ -b "$DEV" ] || { echo "$DEV is not there"; exit 0; }
+grep -q "^$DEV " /proc/mounts && { echo "already mounted"; exit 0; }
+try(){ mount -t ntfs3 -o noatime "$DEV" "$T" 2>/dev/null && umount "$T"; }
+try && { echo "drive is clean"; exit 0; }
+dmesg | tail -20 | grep -q "ntfs3(${DEV##*/}): volume is dirty" || { echo "mount fails for another reason, leaving it alone"; exit 0; }
+for n in 1 2; do
+  echo "drive is dirty, repair $n"; ntfsfix -d "$DEV" 2>&1 | tail -3
+  try && { echo "repaired"; exit 0; }
+done
+echo "still will not mount after two repairs"; exit 0

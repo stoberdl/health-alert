@@ -1,0 +1,9 @@
+[Unit]
+Description=Repair the D: drive if an unclean shutdown left it dirty
+DefaultDependencies=no
+After=dev-disk-by\x2dpartuuid-61e419a7\x2d123c\x2d4610\x2da211\x2d475b1df31d26.device systemd-remount-fs.service local-fs-pre.target
+Before=mnt-d.mount
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mnt-d-repair
+TimeoutStartSec=150
