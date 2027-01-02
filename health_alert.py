@@ -70,8 +70,18 @@ def at_home():
     return f" {HOME_IP}/" in run("ip", "-4", "-br", "addr").replace("\t", " ")
 
 
+def claude_signin_ok():
+    """Warn 4 days early."""
+    try:
+        d = json.loads((Path.home() / ".claude/.credentials.json").read_text())["claudeAiOauth"]
+        return d["refreshTokenExpiresAt"] / 1000 - time.time() > 4 * 86400
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def checks(away, home):
     c = {
+        "The laptop's Claude sign-in (runs out within 4 days, or is missing: sign in again)": claude_signin_ok,
         "The D: drive (media, lights and bot files)": lambda: mounted("/mnt/d"),
         "Jellyfin": lambda: jellyfin(home),
         "Tailscale": lambda: '"BackendState": "Running"' in run("tailscale", "status", "--json"),
